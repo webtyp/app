@@ -30,17 +30,17 @@ Hub multi-repo. Cierra el acoplamiento que impedía reutilizar y testear un mód
 
 | Fase | Repo | Estado hoy |
 |---|---|---|
-| F1 | `tinywasm/model` | ✅ `v0.1.7` `PolicyDescriber`/`RolesFor` (2026-08-26) |
-| F2 | `tinywasm/router` | ✅ `v0.1.29` `{id}` + `MountIntrospection` (2026-08-27) |
-| F3 | `tinywasm/cloudflare` | ✅ `v0.0.12` `Param` edge (2026-08-27) — corrección `conformanceCtx.SetParams` |
-| F4 | `tinywasm/server` | ✅ `v0.2.43` `Param` httpd + `MountIntrospection` (2026-08-27) |
+| F1 | `webtyp/model` | ✅ `v0.1.7` `PolicyDescriber`/`RolesFor` (2026-08-26) |
+| F2 | `webtyp/router` | ✅ `v0.1.29` `{id}` + `MountIntrospection` (2026-08-27) |
+| F3 | `webtyp/cloudflare` | ✅ `v0.0.12` `Param` edge (2026-08-27) — corrección `conformanceCtx.SetParams` |
+| F4 | `webtyp/server` | ✅ `v0.2.43` `Param` httpd + `MountIntrospection` (2026-08-27) |
 | G1 | `veltylabs/site_manager` | ✅ `v0.4.1` scoping + `Accepts` (2026-08-27) |
 | G2 | `veltylabs/site_content` | ✅ `v0.2.3` scoping + `MemberChecker` (2026-08-27) |
 | H1 | `veltylabs/iam` | ✅ `v0.0.21` `Consumer`/`AssignRole` (2026-08-27) |
 | F0 | `veltylabs/misitio` | ☐ **siguiente** — los seis 403 |
 | H2 | `veltylabs/misitio` | ☐ bloqueado hasta F0+G1+G2+H1 |
 | H3 | `veltylabs/misitio` | ☐ bloqueado hasta H2+F3+F4 |
-| I | `tinywasm/apiexplorer` | ☐ bloqueado hasta F2 + crear repo |
+| I | `webtyp/apiexplorer` | ☐ bloqueado hasta F2 + crear repo |
 
 ## 2. El patrón
 
@@ -64,7 +64,7 @@ flowchart TB
 
 Gate E cerrado hasta C+D verdes (verificado 2026-08-26: ambos `go build ./...` limpios — drifts resueltos, ola F–I puede despachar).
 
-Criterio verde C: blacklist vacía (`tinywasm/mcp|json|unixid|sqlite|sqlt|postgres|layout`), `var _ router.OpModule = (*Module)(nil)`, `view.New`, `Deps{IDs,Publisher}`, `ddl`, `gotest` wasm+stdlib.
+Criterio verde C: blacklist vacía (`webtyp/mcp|json|unixid|sqlite|sqlt|postgres|layout`), `var _ router.OpModule = (*Module)(nil)`, `view.New`, `Deps{IDs,Publisher}`, `ddl`, `gotest` wasm+stdlib.
 
 ---
 
@@ -89,16 +89,16 @@ Criterio verde C: blacklist vacía (`tinywasm/mcp|json|unixid|sqlite|sqlt|postgr
 | Fase | Repo | Plan | Qué | Puerta | Estado |
 |---|---|---|---|---|---|
 | F0 | `veltylabs/misitio` | [`PLAN_ACCESO_403.md`](https://github.com/veltylabs/misitio/blob/main/docs/PLAN_ACCESO_403.md) | 6×403 `PolicyDescriber`+`ResourceOf` | — | ☐ **despachable** |
-| F1 | `tinywasm/model` | `docs/PLAN.md` | `RoleGrant`/`PolicyDescriber`/`RolesFor` | — | ✅ `v0.1.7` |
-| F2 | `tinywasm/router` | `docs/PLAN.md` | `{id}`+`Param`+`MountIntrospection`+`Args` | F1 | ✅ `v0.1.29` |
-| F3 | `tinywasm/cloudflare` | `docs/PLAN.md` | `Param` edge; borra `pathMatches` | F2 | ✅ `v0.0.12` |
-| F4 | `tinywasm/server` | `docs/PLAN.md` | `Param` httpd + `MountIntrospection` + `Config.Policy` | F2 | ✅ `v0.2.43` |
+| F1 | `webtyp/model` | `docs/PLAN.md` | `RoleGrant`/`PolicyDescriber`/`RolesFor` | — | ✅ `v0.1.7` |
+| F2 | `webtyp/router` | `docs/PLAN.md` | `{id}`+`Param`+`MountIntrospection`+`Args` | F1 | ✅ `v0.1.29` |
+| F3 | `webtyp/cloudflare` | `docs/PLAN.md` | `Param` edge; borra `pathMatches` | F2 | ✅ `v0.0.12` |
+| F4 | `webtyp/server` | `docs/PLAN.md` | `Param` httpd + `MountIntrospection` + `Config.Policy` | F2 | ✅ `v0.2.43` |
 | G1 | `veltylabs/site_manager` | `docs/PLAN.md` | scoping `MemberOf` + `Accepts` | — | ✅ `v0.4.1` |
 | G2 | `veltylabs/site_content` | `docs/PLAN.md` | scoping `site_id` + `MemberChecker` | — | ✅ `v0.2.3` |
 | H1 | `veltylabs/iam` | `docs/PLAN.md` | `Consumer`+`AssignRole` | — | ✅ `v0.0.21` |
 | H2 | `veltylabs/misitio` | `PLAN_ARQUITECTURA_MODULOS.md` | `config` hoja + `modules/<m>/` planos | F0+G1+G2+H1 | ☐ bloqueado |
 | H3 | `veltylabs/misitio` | `PLAN_RUTAS_PARAMETRIZADAS.md` | `/api/sites/{id}/content` `/_routes` | H2+F3+F4 | ☐ bloqueado |
-| I | `tinywasm/apiexplorer` | `PLAN_APIEXPLORER_NEW_REPO.md` | tabla endpoints/roles + formulario | F2+crear repo | ☐ bloqueado |
+| I | `webtyp/apiexplorer` | `PLAN_APIEXPLORER_NEW_REPO.md` | tabla endpoints/roles + formulario | F2+crear repo | ☐ bloqueado |
 
 ```mermaid
 flowchart TB
@@ -107,6 +107,6 @@ flowchart TB
     F3 & F4 -->H3
 ```
 
-**Puertas humanas:** 1) `gonew --owner tinywasm apiexplorer` + copiar plan a `docs/PLAN.md`. 2) Publicar librería antes de `go get <dep>@latest`; si símbolo falta, detenerse — jamás `replace` ni stub.
+**Puertas humanas:** 1) `gonew --owner webtyp apiexplorer` + copiar plan a `docs/PLAN.md`. 2) Publicar librería antes de `go get <dep>@latest`; si símbolo falta, detenerse — jamás `replace` ni stub.
 
 **Verificación cierre ola:** `curl -s https://misitio.velty.cl/_routes -H 'Cookie: iam_session=…' | jq` — toda ruta `guarded` con `policy_known:true` y `roles:[]` es muerta; al terminar debe estar vacío (`localhost:8080/_routes` hasta desplegar).

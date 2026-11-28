@@ -1,4 +1,4 @@
-# PROPUESTA — Extraer el contrato de almacenamiento a `tinywasm/storage` (puerto) y dejar `tinywasm/orm` como capa ergonómica
+# PROPUESTA — Extraer el contrato de almacenamiento a `webtyp/storage` (puerto) y dejar `webtyp/orm` como capa ergonómica
 
 > Estado: 🟠 **propuesta / RFC — requiere tu OK antes de implementar.** Fecha: 2026-07-16.
 > Refina (no contradice) el [`DDL_DML_SPLIT_MASTER_PLAN.md`](DDL_DML_SPLIT_MASTER_PLAN.md).
@@ -8,7 +8,7 @@
 
 ## 0. TL;DR
 
-Hoy `tinywasm/orm` hace **dos** cosas que siguen mezcladas incluso después del split DDL/DML:
+Hoy `webtyp/orm` hace **dos** cosas que siguen mezcladas incluso después del split DDL/DML:
 
 1. **Define el contrato de almacenamiento** (las interfaces `Executor`/`Compiler`/`Scanner`/`Rows`, los
    tipos de valor `Query`/`Condition`/`Order`/`Plan`, el conformance y el mock en memoria). Esto es lo
@@ -16,10 +16,10 @@ Hoy `tinywasm/orm` hace **dos** cosas que siguen mezcladas incluso después del 
 2. **Ofrece la API ergonómica** (`orm.DB`, el query builder `Where/OrderBy/ReadAll`, `Create/Update/Delete`).
    Esto es lo que un desarrollador de una app/módulo hoja necesita.
 
-Por eso `postgres`/`sqlt`/`indexdb` dependen de `tinywasm/orm` — y tú lo notas mal, con razón: **un
+Por eso `postgres`/`sqlt`/`indexdb` dependen de `webtyp/orm` — y tú lo notas mal, con razón: **un
 driver de base de datos no debería depender de un ORM.** Debería depender solo del contrato.
 
-**Propuesta:** extraer el contrato a un paquete nuevo **`tinywasm/storage`** (el "puerto"). Los backends
+**Propuesta:** extraer el contrato a un paquete nuevo **`webtyp/storage`** (el "puerto"). Los backends
 dependen solo de `storage`. `orm` pasa a ser la capa ergonómica encima de `storage`. `ddl` también deja de
 depender de `orm` y pasa a depender de `storage`.
 
@@ -63,9 +63,9 @@ todo el query builder. Eso viola directamente varios principios del harness:
 
 Que la respuesta a **"¿de qué depende un driver de base de datos?"** sea:
 
-> De `tinywasm/storage` (el contrato) y nada más. No del ORM, no del query builder.
+> De `webtyp/storage` (el contrato) y nada más. No del ORM, no del query builder.
 
-Y que un autor de backend, sin contexto, abra `tinywasm/storage`, vea **solo** lo que debe implementar más
+Y que un autor de backend, sin contexto, abra `webtyp/storage`, vea **solo** lo que debe implementar más
 "corre el conformance para probarlo", y termine guiado por autocompletado. Ese es el **acid test** del
 harness (la skill `api-design`).
 
@@ -86,8 +86,8 @@ Un driver de Postgres implementa `driver.Conn`; **no** implementa ni importa `sq
 La correspondencia con nuestro ecosistema es 1:1:
 
 ```
-database/sql/driver   ≙   tinywasm/storage     (el puerto: interfaces + tipos de valor + conformance + mem)
-database/sql          ≙   tinywasm/orm    (la ergonomía: orm.DB, Where/ReadAll, Create/Update/Delete)
+database/sql/driver   ≙   webtyp/storage     (el puerto: interfaces + tipos de valor + conformance + mem)
+database/sql          ≙   webtyp/orm    (la ergonomía: orm.DB, Where/ReadAll, Create/Update/Delete)
 ```
 
 **Mejora sobre la stdlib:** `database/sql/driver` no trae un conformance ejecutable ni una
@@ -101,10 +101,10 @@ además cerramos el agujero que Go dejó abierto.
 ## 4. Arquitectura propuesta
 
 ```
-tinywasm/model   — definiciones de datos (Field, Definition, FieldWriter/Reader).            [fmt]
+webtyp/model   — definiciones de datos (Field, Definition, FieldWriter/Reader).            [fmt]
       │
       ▼
-tinywasm/storage      — PUERTO DE ALMACENAMIENTO:
+webtyp/storage      — PUERTO DE ALMACENAMIENTO:
       │             · interfaces: Executor, Compiler, Scanner, Rows, Tx*, Conn
       │             · tipos de valor: Query, Action, Condition (+Eq/Gt/In/IsNotNull…), Order, Plan
       │             · sentinela: ErrNoRows · helper: ScanAny
@@ -114,7 +114,7 @@ tinywasm/storage      — PUERTO DE ALMACENAMIENTO:
       │
       ├───────────────────────────┬───────────────────────────┐
       ▼                           ▼                            ▼
-tinywasm/orm                tinywasm/ddl               backends: postgres, sqlt, indexdb
+webtyp/orm                webtyp/ddl               backends: postgres, sqlt, indexdb
   (ERGONOMÍA DML)             (runtime DDL)              implementan storage.Conn (Executor+Compiler),
   orm.DB, QB, Create/          ddl.DB, Sync…             corren storage/conformance;
   Update/Delete/Query,         ddl/conformance           sqlt/postgres además ddl/conformance.
@@ -326,9 +326,9 @@ directamente (las herramientas de migración lo hacen), pero una app usa `sql.DB
 
 | Repo | Cambio | ¿Rompe? |
 |---|---|---|
-| **`tinywasm/storage`** (nuevo, `gonew`) | Recibe interfaces + tipos de valor + `Eq/…` + `ErrNoRows` + `ScanAny` + `storage/conformance` + `storage/mem` + `storage/mock`, movidos desde `orm`. | N/A (nuevo) |
-| **`tinywasm/orm`** | Se queda solo con `orm.DB`/`QB`/`Create/Update/Delete`/`Tx`/`ErrNotFound`. Importa `storage`. `orm.New(conn storage.Conn)`. Sus tests de builder usan `storage/mock`; su e2e usa `storage/mem`. | Sí (API import cambia) |
-| **`tinywasm/ddl`** | `ddl.New` toma `storage.Conn` + `ddl.Compiler`. Dep `orm` → `storage`. Su plan (`ddl/docs/PLAN.md`) se re-corrige. | N/A (aún sin implementar) |
+| **`webtyp/storage`** (nuevo, `gonew`) | Recibe interfaces + tipos de valor + `Eq/…` + `ErrNoRows` + `ScanAny` + `storage/conformance` + `storage/mem` + `storage/mock`, movidos desde `orm`. | N/A (nuevo) |
+| **`webtyp/orm`** | Se queda solo con `orm.DB`/`QB`/`Create/Update/Delete`/`Tx`/`ErrNotFound`. Importa `storage`. `orm.New(conn storage.Conn)`. Sus tests de builder usan `storage/mock`; su e2e usa `storage/mem`. | Sí (API import cambia) |
+| **`webtyp/ddl`** | `ddl.New` toma `storage.Conn` + `ddl.Compiler`. Dep `orm` → `storage`. Su plan (`ddl/docs/PLAN.md`) se re-corrige. | N/A (aún sin implementar) |
 | **`postgres`, `sqlt`, `indexdb`** | Implementan `storage.Conn` (antes `orm.Executor`+`orm.Compiler`). `Open(dsn) (storage.Conn, error)`. Corren `storage/conformance`. Dep `orm` → `storage`. | Ya rotos por el break de orm; se reescriben **una sola vez** contra `storage`. |
 | **hojas** (`app`, `user`, `veltylabs/*`, `goflare-demo`, `ormc`) | En prod: `conn, _ := backend.Open(dsn); d := orm.New(conn)`. En tests: `orm.New(mem.New())`. | Ya rotos por el break; migran una vez. |
 
@@ -342,14 +342,14 @@ completa del ecosistema. Es la ventana de oro.
 
 ## 8. Cómo se ve para el usuario final (el acid test)
 
-**Autor de un backend** (p. ej. `sqlt`) — abre `tinywasm/storage`, y todo lo que ve es lo que debe cumplir:
+**Autor de un backend** (p. ej. `sqlt`) — abre `webtyp/storage`, y todo lo que ve es lo que debe cumplir:
 
 ```go
 package sqlt
 
 import (
-	"github.com/tinywasm/storage"
-	"github.com/tinywasm/model"
+	"github.com/webtyp/storage"
+	"github.com/webtyp/model"
 )
 
 type conn struct{ /* *sql.DB interno */ }
@@ -376,8 +376,8 @@ Ni una mención a `orm`, `Where`, `ReadAll`. Guiado por autocompletado. **Acid t
 
 ```go
 import (
-	"github.com/tinywasm/orm"
-	"github.com/tinywasm/sqlt"
+	"github.com/webtyp/orm"
+	"github.com/webtyp/sqlt"
 )
 
 conn, _ := sqlt.Open("sqlite::memory:")
@@ -390,7 +390,7 @@ d.Query(&u).Where("id").Eq("u1").ReadOne()
 Y en su test, sin driver real:
 
 ```go
-import "github.com/tinywasm/storage/mem"
+import "github.com/webtyp/storage/mem"
 
 d := orm.New(mem.New())                  // misma API, backend en memoria
 ```
@@ -421,7 +421,7 @@ d := orm.New(mem.New())                  // misma API, backend en memoria
 
 ## 10. Decisiones abiertas (necesito tu OK antes de escribir planes)
 
-1. **Nombre del puerto:** ¿`tinywasm/storage` (recomendado) o prefieres `store`/`storage`/`driver`?
+1. **Nombre del puerto:** ¿`webtyp/storage` (recomendado) o prefieres `store`/`storage`/`driver`?
 2. **Nombre del handle ergonómico:** ¿mantener `orm.DB` (recomendado, por precedente `sql.DB`) o
    renombrar a `orm.Conn`/`orm.Client`? ¿Y mantener el repo llamado `orm`, o te sigue pareciendo poco
    intuitivo (alternativas: dejarlo; no veo una mejor)?
@@ -445,6 +445,6 @@ d := orm.New(mem.New())                  // misma API, backend en memoria
 
 ## 12. Siguiente paso
 
-Si apruebas §10, escribo: (a) el `PLAN.md` autocontenido de `tinywasm/storage` (con el código a mover
+Si apruebas §10, escribo: (a) el `PLAN.md` autocontenido de `webtyp/storage` (con el código a mover
 inline), (b) la corrección de `orm` para depender de `storage`, (c) la re-corrección del `PLAN.md` de `ddl`,
 y (d) la actualización del master plan. Nada de eso lo implemento hasta tu OK sobre los nombres.

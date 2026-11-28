@@ -5,7 +5,7 @@
 > Orden de despacho entre olas y avance: [ROADMAPS_PLANS.md](ROADMAPS_PLANS.md).
 > Idioma: español (decisión del mantenedor).
 > Origen: sesión de prueba real del daemon (2026-07-09) donde un LLM interactuó
-> **solo** con el MCP (`tinywasm -mcp`, curl JSON-RPC contra `:6060/mcp`).
+> **solo** con el MCP (`webtyp -mcp`, curl JSON-RPC contra `:6060/mcp`).
 
 ## 0. Contexto — cómo se encontraron estos bugs
 
@@ -13,7 +13,7 @@ Con la migración a `mcp.Tool` tipada (v0.1.19) ya verificada (`tools/list` emit
 los 25 tools con inputSchema generado válido; `req.Bind` valida `NotNull`), se
 ejercitó el flujo completo que viviría un LLM: `initialize`, `tools/list`,
 `tools/call` con argumentos válidos/inválidos, proyecto real mínimo
-(`go.mod` + `web/main.go`), y los métodos custom `tinywasm/state|action`.
+(`go.mod` + `web/main.go`), y los métodos custom `webtyp/state|action`.
 
 **Lo que ya funciona** (no tocar): validación `NotNull` vía Bind
 (`start_development` sin `project_path` → `isError`), tool inexistente → error
@@ -26,9 +26,9 @@ arranque real (server 8080 + watcher + browser chromedp).
 |---|--------|-----|-----------|------|
 | 1 | `app` | `start_development` con path inexistente responde éxito y el fallo es 100% silencioso (sin log de error, loop colgado) | alta | `app/docs/PLAN.md` |
 | 2 | `app` | Filtro `section` de `app_get_logs` compara `TabTitle` pero las líneas muestran `HandlerName` → `section=CLIENT` da "No logs available yet" | alta (trampa para LLM) | `app/docs/PLAN.md` |
-| 3 | `app` | `tinywasm/action` con key desconocida responde `"OK"` | media | `app/docs/PLAN.md` |
+| 3 | `app` | `webtyp/action` con key desconocida responde `"OK"` | media | `app/docs/PLAN.md` |
 | 4 | `server` | `GET /` → **403 Forbidden** en dev: RBAC privado-por-defecto bloquea la raíz; el browser solo muestra "Forbidden" → dev loop visual roto | **crítica** | `server/docs/PLAN.md` |
-| 5 | `client` | `client.go` generado importa `tinywasm/dom\|fmt\|html` sin agregarlas a `go.mod` → build inicial falla en proyecto mínimo | alta | `client/docs/PLAN.md` |
+| 5 | `client` | `client.go` generado importa `webtyp/dom\|fmt\|html` sin agregarlas a `go.mod` → build inicial falla en proyecto mínimo | alta | `client/docs/PLAN.md` |
 | 6 | `mcp` | `initialize` rechaza versiones intermedias (`2025-06-18`, `2025-03-26`) con error `-32602`; solo acepta `2024-11-05` y `2025-11-25`. La spec exige responder con una versión soportada | alta | `mcp/docs/PLAN_JSONRPC_PROTOCOL_COMPLIANCE.md` |
 | 7 | `mcp` | `id` numérico devuelto como string (`id:3` → `"id":"3"`) — viola JSON-RPC 2.0 | alta | `mcp/docs/PLAN_JSONRPC_PROTOCOL_COMPLIANCE.md` |
 | 8 | `devbrowser` | Mensaje de error referencia un tool inexistente: "open it first with `browser_open`" (no está en `tools/list`) | baja | `devbrowser/docs/PLAN.md` |
@@ -36,14 +36,14 @@ arranque real (server 8080 + watcher + browser chromedp).
 
 ### Pregunta abierta para el mantenedor (no bloquea)
 
-Al correr `tinywasm -mcp` **desde el directorio de un proyecto**, el daemon
+Al correr `webtyp -mcp` **desde el directorio de un proyecto**, el daemon
 compiló el proyecto del CWD al arrancar (generó `web/public/client.wasm` sin que
 ningún cliente llamara `start_development`). ¿Es intencional para un daemon
 "global"? Si no, agregarlo al plan de `app`.
 
 ## 1.b Coordinación con la ola Kind unification (`docs/KIND_UNIFICATION_MASTER_PLAN.md`)
 
-`tinywasm/model` ya publicó un **breaking change**:
+`webtyp/model` ya publicó un **breaking change**:
 `Field.Type` pasa de enum a interfaz `Kind`, y los kinds de composición ahora
 reciben su `*Definition` en el constructor (`model.Struct(ref)` /
 `model.StructSlice(ref)`); `Field.Ref` queda SOLO como FK escalar.
@@ -51,7 +51,7 @@ reciben su `*Definition` en el constructor (`model.Struct(ref)` /
 Ref: &x`), válida contra la versión de `model` que `mcp` tiene pineada hoy.
 
 **Regla para los agentes de este master plan:** los planes de módulo (mcp,
-app, server, client, devbrowser) NO bumpean `tinywasm/model` ni migran
+app, server, client, devbrowser) NO bumpean `webtyp/model` ni migran
 Definitions — eso pertenece a la fase B/C de la otra ola. Si un fix requiere
 tocar un literal `model.Field`, se mantiene la sintaxis de la versión pineada
 en el `go.mod` del módulo. Ante conflicto real entre ambas olas: STOP y
@@ -102,4 +102,4 @@ Repetir la sesión de prueba original contra el daemon recompilado y verificar:
    lista las secciones que las líneas realmente muestran.
 5. Proyecto mínimo: build inicial **verde** (deps agregadas) y `GET /` → 200
    con el index generado; el browser automatizado muestra la app, no "Forbidden".
-6. `tinywasm/action` con key desconocida → error, no `"OK"`.
+6. `webtyp/action` con key desconocida → error, no `"OK"`.

@@ -3,13 +3,13 @@ sequenceDiagram
     actor Dev as Developer
     participant IDE as IDE / LLM (Antigravity)
     participant Term as Terminal
-    participant MCP as MCP Daemon (`tinywasm -mcp`)
+    participant MCP as MCP Daemon (`webtyp -mcp`)
     participant Backend as Dev Environment (Watcher, Server)
     
     Note over IDE, MCP: LLM starts and ensures MCP is running
     IDE->>MCP: Call port 8080
     alt Connection fails
-        IDE->>Term: Execute `tinywasm -mcp` (Background)
+        IDE->>Term: Execute `webtyp -mcp` (Background)
         Term-->>MCP: Start Global Server (Port 8080)
     end
     
@@ -21,11 +21,11 @@ sequenceDiagram
     MCP-->>IDE: Environment Ready
     
     Note over Dev, Backend: CASE 2: Human wants to see the TUI
-    Dev->>Term: Type `tinywasm` in ./route-A
+    Dev->>Term: Type `webtyp` in ./route-A
     Term->>MCP: Ping 8080 (Finds MCP running)
     MCP-->>Term: SSE Client connection to `/logs`
     Backend-->>MCP: Stream Logs / Internal Events
-    MCP-->>Term: SSE Events (tinywasm/sse)
+    MCP-->>Term: SSE Events (webtyp/sse)
     Term-->>Dev: TUI renders colorful logs (devtui)
     
     Note over Dev, Backend: CASE 3: Termination Handling

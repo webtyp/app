@@ -10,14 +10,14 @@ que diverjan.
 
 | Repo | Último tag | Estado |
 |---|---|---|
-| `tinywasm/color` | v0.1.1 | ✅ cerrado — un solo parser hex en el ecosistema |
-| `tinywasm/chart` | v0.1.0 | ✅ cerrado — un subpaquete por tipo, sobre `pdf.Canvas` |
-| `tinywasm/font` | v0.0.3 | 🚧 pendiente v0.1.0 — `font/docs/PLAN.md` |
-| `tinywasm/pdf` | v0.1.1 | 🚧 pendiente v0.1.2 — `pdf/docs/PLAN.md` |
-| `tinywasm/css` | v0.4.4 | 🚧 pendiente v0.5.0 — `css/docs/PLAN.md` |
-| `tinywasm/ssr` | v0.1.x | 🚧 pendiente v0.2.0 — `ssr/docs/PLAN.md` |
-| `tinywasm/assetmin` | v0.4.17 | 🚧 pendiente v0.5.0 — `assetmin/docs/PLAN.md` |
-| `tinywasm/app` | — | ✅ no cambia (§3.5) |
+| `webtyp/color` | v0.1.1 | ✅ cerrado — un solo parser hex en el ecosistema |
+| `webtyp/chart` | v0.1.0 | ✅ cerrado — un subpaquete por tipo, sobre `pdf.Canvas` |
+| `webtyp/font` | v0.0.3 | 🚧 pendiente v0.1.0 — `font/docs/PLAN.md` |
+| `webtyp/pdf` | v0.1.1 | 🚧 pendiente v0.1.2 — `pdf/docs/PLAN.md` |
+| `webtyp/css` | v0.4.4 | 🚧 pendiente v0.5.0 — `css/docs/PLAN.md` |
+| `webtyp/ssr` | v0.1.x | 🚧 pendiente v0.2.0 — `ssr/docs/PLAN.md` |
+| `webtyp/assetmin` | v0.4.17 | 🚧 pendiente v0.5.0 — `assetmin/docs/PLAN.md` |
+| `webtyp/app` | — | ✅ no cambia (§3.5) |
 
 **Orden de ejecución:** `font` primero (los demás dependen de su derivación de nombres) →
 `css`, `pdf` y `ssr` en paralelo → `assetmin` al final, que consume a los tres.
@@ -86,7 +86,7 @@ literalmente el síntoma original.
 ### `ssr` v0.2.0 — `Fonts()` como sexto productor
 
 `assetmin` no puede leer la declaración por ningún otro camino: no parsea Go, y
-`assetmin.Config` lo construye `tinywasm/app`, que no importa el `config` del proyecto
+`assetmin.Config` lo construye `webtyp/app`, que no importa el `config` del proyecto
 (§3.5). El programa que `ssr` genera y ejecuta ya invoca cinco productores; éste es el
 sexto, y devuelve un `font.Declaration` tipado.
 
@@ -164,7 +164,7 @@ Hay dos caminos desde `config/fonts.go`, y sólo uno necesita a `ssr`:
 
 > **Corrección.** Una versión anterior de este documento decía que «`ssr` no participa»,
 > con el argumento de que el composition root pasaría la declaración por
-> `assetmin.Config`. Es falso: `assetmin.Config` lo construye `tinywasm/app`
+> `assetmin.Config`. Es falso: `assetmin.Config` lo construye `webtyp/app`
 > (`app/section-build.go:74`), que **no importa el paquete `config` del proyecto** — `app`
 > es el CLI que corre *dentro* del proyecto, y ningún proyecto tiene un `main.go` que
 > llame a `app`. Esa línea no la puede escribir nadie.
@@ -174,7 +174,7 @@ Leer un valor del código del proyecto tiene un solo mecanismo, y es el de `ssr`
 tiene el conjunto cerrado de cinco). `Fonts` es el sexto, y por eso lo que llega es una
 `font.Declaration` real y no una cadena reconstruida del AST.
 
-**`tinywasm/app` no cambia ni una línea.** `h.AssetsHandler` ya está registrado como
+**`webtyp/app` no cambia ni una línea.** `h.AssetsHandler` ya está registrado como
 `FilesEventHandler` (`section-build.go:200`), el `SSRFileWatcher` ya está enganchado
 (`:281-285`) y el `UnobservedFiles` ya se agrega (`:214`). El enrutado de `fonts.go` vive
 dentro de `assetmin`.
@@ -193,7 +193,7 @@ Añadir un archivo `.ttf` no dispara nada hasta el siguiente arranque, **deliber
 Las cuatro caras se copian una vez, al montar el proyecto: no es un bucle de edición como
 el CSS. Y si falta una cara el arranque falla nombrándola, así que no hay servidor
 corriendo al que recargarle nada. Cerrar ese hueco costaría meter un binario en un modelo
-de asset que concatena texto, o un watcher dentro de `tinywasm/font` que rompería su
+de asset que concatena texto, o un watcher dentro de `webtyp/font` que rompería su
 invariante de no tocar `os.` ni `[]byte` — a cambio de ahorrar un reinicio, una vez.
 
 ### 3.7 `Theme` no es color

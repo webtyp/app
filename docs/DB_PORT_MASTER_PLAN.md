@@ -1,8 +1,8 @@
-# MASTER PLAN — Puerto de almacenamiento (`tinywasm/storage`) + conformance de backends
+# MASTER PLAN — Puerto de almacenamiento (`webtyp/storage`) + conformance de backends
 
 Hub de coordinación multi-repo. **Sucesor de `DDL_DML_SPLIT_MASTER_PLAN.md` (borrado — obsoleto).**
 Ya no separamos DML/DDL dentro de `orm`; extraemos **el contrato completo** (interfaces + tipos de
-valor + conformance + mock) a un puerto nuevo, `tinywasm/storage`, y tanto `orm` (ergonomía DML) como `ddl`
+valor + conformance + mock) a un puerto nuevo, `webtyp/storage`, y tanto `orm` (ergonomía DML) como `ddl`
 (runtime DDL) pasan a ser consumidores de ese puerto, no dueños de él.
 
 > Estado: 🟡 **`storage` planificado, sin implementar. Resto de piezas: planes corregidos, sin despachar.**
@@ -19,14 +19,14 @@ valor + conformance + mock) a un puerto nuevo, `tinywasm/storage`, y tanto `orm`
 
 `DDL_DML_SPLIT_MASTER_PLAN.md` coordinaba separar DML/DDL **dentro de `orm`**, dejando `orm` como
 dueño del contrato de almacenamiento (`Executor`/`Compiler`/`Query`/`Condition`/`Plan`) y creando
-`tinywasm/ddl` como hermano para el esquema. Esa fase **sí se ejecutó**: `orm` quedó DML-puro (breaking
+`webtyp/ddl` como hermano para el esquema. Esa fase **sí se ejecutó**: `orm` quedó DML-puro (breaking
 directo, sin ventana de gracia).
 
 Pero durante esa ejecución surgió una pregunta más de fondo (ver DB_PORT_PROPOSAL.md §1): si `orm`
 sigue siendo dueño del contrato, todo backend (`postgres`/`sqlt`/`indexdb`) sigue dependiendo del
 ORM completo solo para cumplir unas interfaces — el mismo problema que el split DDL/DML resolvió para
 el esquema, sin resolver para el contrato en sí. La respuesta, justificada a fondo en el proposal, es
-extraer **el contrato mismo** (no solo su mitad DDL) a un puerto neutral: `tinywasm/storage`, exactamente
+extraer **el contrato mismo** (no solo su mitad DDL) a un puerto neutral: `webtyp/storage`, exactamente
 como `database/sql/driver` en la stdlib de Go. `orm` pasa a ser una capa ergonómica **opcional**
 encima de `storage` (igual que `sql.DB` es opcional sobre `driver`); `ddl` pasa a depender de `storage`, no de
 `orm`.
@@ -37,17 +37,17 @@ esas piezas (`ddl` en concreto) ya fueron re-corregidas para depender de `storag
 ## 1. Arquitectura objetivo
 
 ```
-tinywasm/model  (Field, Definition, FieldWriter/Reader, ReadValues)                         [fmt]
+webtyp/model  (Field, Definition, FieldWriter/Reader, ReadValues)                         [fmt]
       │
       ▼
-tinywasm/storage     — EL PUERTO: Executor/Compiler/Conn/Scanner/Rows/TxExecutor/TxBoundExecutor,
+webtyp/storage     — EL PUERTO: Executor/Compiler/Conn/Scanner/Rows/TxExecutor/TxBoundExecutor,
       │           Query/Action/Order/Condition/Plan, ErrNoRows, ScanAny,
       │           storage/conformance (contrato DML ejecutable sobre Query cruda, sin builder),
       │           storage/mem (backend en memoria de referencia), storage/mock (recorders)             [model, fmt]
       │
       ├──────────────────┬──────────────────┬───────────────────────────────┐
       ▼                  ▼                  ▼                               ▼
-tinywasm/orm        tinywasm/ddl      backends SQL: sqlt, postgres     indexdb (WASM)
+webtyp/orm        webtyp/ddl      backends SQL: sqlt, postgres     indexdb (WASM)
 (ergonomía DML,      (runtime DDL:     implementan storage.Conn (DML) +     implementan
  OPCIONAL sobre      CreateTable/      ddl.Compiler (DDL);             SOLO storage.Conn
  storage — no forma       DropTable/Sync,   prueban storage/conformance          (sin DDL SQL:
@@ -89,14 +89,14 @@ contrato inline. Enlaces de plan = URLs de GitHub cuando cruzan repos.
 
 | # | Repo | Qué cambia / Plan | ¿Rompe API? | Estado |
 |---|---|---|---|---|
-| 0 | `tinywasm/ddlc` | Sin cambios (CLI/codegen leaf, no runtime). | No | ☐ nota, sin tocar |
-| 1 | `tinywasm/storage` | **repo NUEVO (`gonew`, ya creado)** — [`storage/docs/PLAN.md`](https://github.com/tinywasm/storage/blob/main/docs/PLAN.md). El puerto completo: contrato + `storage/conformance` (sobre `Query` cruda) + `storage/mem` + `storage/mock`. Deps: solo `model`+`fmt`. Isomórfico (wasm + TinyGo), cero `map`. | N/A (nuevo) | 🟡 plan escrito, **sin implementar** |
-| 2 | `tinywasm/orm` | [`orm/docs/PLAN.md`](https://github.com/tinywasm/orm/blob/main/docs/PLAN.md) — pasa a ser **capa ergonómica opcional** sobre `storage`: `orm.DB`/`QB`/`Create`/`Update`/`Delete`/`Tx`, `orm.New(conn storage.Conn)` (1 arg). Pierde `Executor`/`Compiler`/`Query`/`Condition`/`Order`/`Plan`/`ErrNoRows`/`ScanAny` (se importan/re-exportan de `storage`). Pierde el registro `Open`/`Register` (eliminado, no trasladado — ver DB_PORT_PROPOSAL.md §6.6). Conserva `ErrNotFound` (traduce `storage.ErrNoRows`). | **Sí** (breaking) | 🟡 plan escrito, sin despachar |
-| 3 | `tinywasm/ddl` | [`ddl/docs/PLAN.md`](https://github.com/tinywasm/ddl/blob/main/docs/PLAN.md) — **re-corregido**: `ddl.New(conn storage.Conn, ddlCompiler ddl.Compiler) *ddl.DB` (2 args — `conn` ya trae exec+compiler DML para el safe-drop de `Sync`, no hacen falta 3). `ddl.Stmt` gana `ColumnName string` para `OpDropColumn` (gap de diseño corregido en esta pasada). Deps: `storage`+`ddlc`, **cero `orm`**. | N/A (aún sin implementar) | 🟡 plan corregido, sin despachar |
-| 4 | `tinywasm/sqlt` | [`sqlt/docs/PLAN.md`](https://github.com/tinywasm/sqlt/blob/main/docs/PLAN.md) — **re-corregido**: es el **compilador puro** (no abre conexiones) — implementa `storage.Compiler` (antes `orm.Compiler`) + `ddl.Compiler`; prueba `storage/conformance` (antes `orm/conformance`) + `ddl/conformance` con un `storage.Conn` de test local. Deps: `storage`+`ddl`+`ddlc`, **cero `orm`**. | Rompe ya (orm cambió) | 🟡 plan corregido, sin despachar |
-| 4b | `tinywasm/sqlite` | **repo descubierto durante este rediseño — no estaba en la tabla original.** [`sqlite/docs/PLAN.md`](https://github.com/tinywasm/sqlite/blob/main/docs/PLAN.md) — el **adapter real** (`*sql.DB` de verdad, vía `modernc.org/sqlite`), consume el compilador de `sqlt`. `sqlite.Open(dsn) (storage.Conn, error)` — sin `init()`/`orm.Register`. `sqliteConn` implementa `storage.Conn`+`storage.TxExecutor`+`ddl.TableIntrospector`+`ddl.SchemaInspector`. Deps: `storage`+`ddl`+`sqlt`, **cero `orm`**. Depende de que `sqlt` (#4) esté publicado primero. | Rompe ya (orm cambió) | 🟡 plan escrito, sin despachar |
-| 5 | `tinywasm/postgres` | [`postgres/docs/PLAN.md`](https://github.com/tinywasm/postgres/blob/main/docs/PLAN.md) — backend completo en un repo (compilador+adapter juntos, a diferencia de sqlt/sqlite): `storage.Conn`+`ddl.Compiler`; `postgres.Open(dsn) (storage.Conn, error)` sin registro; prueba `storage/conformance`+`ddl/conformance`. | Rompe ya | 🟡 plan corregido, sin despachar |
-| 6 | `tinywasm/indexdb` | [`indexdb/docs/PLAN.md`](https://github.com/tinywasm/indexdb/blob/main/docs/PLAN.md) — **re-corregido**: `indexdb.New(...) storage.Conn` (antes `*orm.DB`); prueba **solo** `storage/conformance` (nunca `ddl/conformance` — sin DDL SQL). Deps: `storage`, **cero `orm`**. | Rompe ya | 🟡 plan corregido, sin despachar |
+| 0 | `webtyp/ddlc` | Sin cambios (CLI/codegen leaf, no runtime). | No | ☐ nota, sin tocar |
+| 1 | `webtyp/storage` | **repo NUEVO (`gonew`, ya creado)** — [`storage/docs/PLAN.md`](https://github.com/webtyp/storage/blob/main/docs/PLAN.md). El puerto completo: contrato + `storage/conformance` (sobre `Query` cruda) + `storage/mem` + `storage/mock`. Deps: solo `model`+`fmt`. Isomórfico (wasm + TinyGo), cero `map`. | N/A (nuevo) | 🟡 plan escrito, **sin implementar** |
+| 2 | `webtyp/orm` | [`orm/docs/PLAN.md`](https://github.com/webtyp/orm/blob/main/docs/PLAN.md) — pasa a ser **capa ergonómica opcional** sobre `storage`: `orm.DB`/`QB`/`Create`/`Update`/`Delete`/`Tx`, `orm.New(conn storage.Conn)` (1 arg). Pierde `Executor`/`Compiler`/`Query`/`Condition`/`Order`/`Plan`/`ErrNoRows`/`ScanAny` (se importan/re-exportan de `storage`). Pierde el registro `Open`/`Register` (eliminado, no trasladado — ver DB_PORT_PROPOSAL.md §6.6). Conserva `ErrNotFound` (traduce `storage.ErrNoRows`). | **Sí** (breaking) | 🟡 plan escrito, sin despachar |
+| 3 | `webtyp/ddl` | [`ddl/docs/PLAN.md`](https://github.com/webtyp/ddl/blob/main/docs/PLAN.md) — **re-corregido**: `ddl.New(conn storage.Conn, ddlCompiler ddl.Compiler) *ddl.DB` (2 args — `conn` ya trae exec+compiler DML para el safe-drop de `Sync`, no hacen falta 3). `ddl.Stmt` gana `ColumnName string` para `OpDropColumn` (gap de diseño corregido en esta pasada). Deps: `storage`+`ddlc`, **cero `orm`**. | N/A (aún sin implementar) | 🟡 plan corregido, sin despachar |
+| 4 | `webtyp/sqlt` | [`sqlt/docs/PLAN.md`](https://github.com/webtyp/sqlt/blob/main/docs/PLAN.md) — **re-corregido**: es el **compilador puro** (no abre conexiones) — implementa `storage.Compiler` (antes `orm.Compiler`) + `ddl.Compiler`; prueba `storage/conformance` (antes `orm/conformance`) + `ddl/conformance` con un `storage.Conn` de test local. Deps: `storage`+`ddl`+`ddlc`, **cero `orm`**. | Rompe ya (orm cambió) | 🟡 plan corregido, sin despachar |
+| 4b | `webtyp/sqlite` | **repo descubierto durante este rediseño — no estaba en la tabla original.** [`sqlite/docs/PLAN.md`](https://github.com/webtyp/sqlite/blob/main/docs/PLAN.md) — el **adapter real** (`*sql.DB` de verdad, vía `modernc.org/sqlite`), consume el compilador de `sqlt`. `sqlite.Open(dsn) (storage.Conn, error)` — sin `init()`/`orm.Register`. `sqliteConn` implementa `storage.Conn`+`storage.TxExecutor`+`ddl.TableIntrospector`+`ddl.SchemaInspector`. Deps: `storage`+`ddl`+`sqlt`, **cero `orm`**. Depende de que `sqlt` (#4) esté publicado primero. | Rompe ya (orm cambió) | 🟡 plan escrito, sin despachar |
+| 5 | `webtyp/postgres` | [`postgres/docs/PLAN.md`](https://github.com/webtyp/postgres/blob/main/docs/PLAN.md) — backend completo en un repo (compilador+adapter juntos, a diferencia de sqlt/sqlite): `storage.Conn`+`ddl.Compiler`; `postgres.Open(dsn) (storage.Conn, error)` sin registro; prueba `storage/conformance`+`ddl/conformance`. | Rompe ya | 🟡 plan corregido, sin despachar |
+| 6 | `webtyp/indexdb` | [`indexdb/docs/PLAN.md`](https://github.com/webtyp/indexdb/blob/main/docs/PLAN.md) — **re-corregido**: `indexdb.New(...) storage.Conn` (antes `*orm.DB`); prueba **solo** `storage/conformance` (nunca `ddl/conformance` — sin DDL SQL). Deps: `storage`, **cero `orm`**. | Rompe ya | 🟡 plan corregido, sin despachar |
 | 7 | consumidores | **Ola posterior.** El registro DSN no existe — construyen explícito: `conn, _ := sqlite.Open(dsn); d := orm.New(conn)` (o `postgres.Open`/`indexdb.New` según el backend). Repos: `app`, `ormc`, `user/authority`, `goflare-demo`, `veltylabs/{item_catalog,appointment_booking,business_hours,agent_switch}`. Ya rotos por el break anterior de `orm`; migran directo al patrón nuevo (no hay una migración intermedia que valga la pena). | Consumidor | ☐ pendiente, uno por repo |
 
 ## 4. Secuencia de despacho
@@ -106,21 +106,21 @@ Regla: **`storage` primero — es la base de todo lo demás y no depende de nada
 sí, ambos solo dependen de `storage`). Los backends SQL (`sqlt`/`postgres`) esperan a `ddl` publicado
 (porque implementan `ddl.Compiler`); `indexdb` no espera a nadie más que `storage` (no hace DDL).
 
-1. **`tinywasm/storage` (#1).** Bloquea todo lo demás. Plan ya escrito y autocontenido — despachable ya.
+1. **`webtyp/storage` (#1).** Bloquea todo lo demás. Plan ya escrito y autocontenido — despachable ya.
 2. **En paralelo, tras `storage@v0.0.1`:**
-   - **`tinywasm/orm` (#2)** — reescribe su capa ergonómica contra `storage`.
-   - **`tinywasm/ddl` (#3)** — implementa su runtime contra `storage` (no espera a `orm`).
-   - **`tinywasm/indexdb` (#6)** — implementa `storage.Conn`, prueba `storage/conformance` (no espera a `ddl`,
+   - **`webtyp/orm` (#2)** — reescribe su capa ergonómica contra `storage`.
+   - **`webtyp/ddl` (#3)** — implementa su runtime contra `storage` (no espera a `orm`).
+   - **`webtyp/indexdb` (#6)** — implementa `storage.Conn`, prueba `storage/conformance` (no espera a `ddl`,
      no hace DDL).
 3. **Tras `ddl@v0.0.1`:**
-   - **`tinywasm/sqlt` (#4)** — el compilador, implementa `storage.Compiler`+`ddl.Compiler`, prueba ambos
+   - **`webtyp/sqlt` (#4)** — el compilador, implementa `storage.Compiler`+`ddl.Compiler`, prueba ambos
      conformances con un `storage.Conn` de test local.
-   - **`tinywasm/postgres` (#5)** — backend completo en un repo, implementa `storage.Conn`+`ddl.Compiler`
+   - **`webtyp/postgres` (#5)** — backend completo en un repo, implementa `storage.Conn`+`ddl.Compiler`
      directamente, prueba ambos conformances.
-4. **Tras `sqlt@v0.1.0`:** **`tinywasm/sqlite` (#4b)** — el adapter real, consume el compilador de
+4. **Tras `sqlt@v0.1.0`:** **`webtyp/sqlite` (#4b)** — el adapter real, consume el compilador de
    `sqlt` + abre conexiones de verdad. No puede despacharse antes que `sqlt` (lo importa).
 5. **Último — consumidores (#7), uno por repo.** `app` al final (memoria
-   [[tinywasm-dispatch-doctrine]]).
+   [[webtyp-dispatch-doctrine]]).
 
 > **Por qué no expand/contract.** Mismo razonamiento que el split DDL/DML anterior: los backends ya
 > están rotos por ese break previo y deben reescribirse de todos modos. Extraer `storage` ahora significa
@@ -131,17 +131,17 @@ sí, ambos solo dependen de `storage`). Los backends SQL (`sqlt`/`postgres`) esp
 
 - `gotest` para tests (`gotest -tinygo` es **obligatorio** en `storage`, isomórfico puro); `gopush 'msg'`
   para publicar (tag automático). Prereq del agente:
-  `go install github.com/tinywasm/devflow/cmd/gotest@latest`.
+  `go install github.com/webtyp/devflow/cmd/gotest@latest`.
 - Planes cross-repo autocontenidos, contrato inline; sin enlaces markdown cross-repo dentro del
   código.
 - **Sin `map[K]V`** en `storage`, `orm`, `ddl`, ni en los backends — ver `AGENTS.md` de cada repo.
-- No tocar repos ya publicados sin pedirlo; `app` siempre al final ([[tinywasm-dispatch-doctrine]]).
+- No tocar repos ya publicados sin pedirlo; `app` siempre al final ([[webtyp-dispatch-doctrine]]).
 - Cada `docs/PLAN.md` terminado se **borra** tras publicar; su diseño duradero pasa a
   `ARCHITECTURE.md`/`README.md` del repo ([[codejob-plan-lifecycle]]).
 
 ## 6. Qué NO cambia
 
-- `tinywasm/ddlc` (CLI/codegen leaf, build-time) no se toca.
+- `webtyp/ddlc` (CLI/codegen leaf, build-time) no se toca.
 - El modelo `Widget` de conformance (id TEXT PK, name TEXT, qty INT, active BOOL) es el mismo en
   `storage/conformance` que el que existía en `orm/conformance` — no lo rediseñes al portarlo.
 - Las 12 cláusulas DML y las 4 cláusulas DDL no cambian de intención, solo de mecanismo (Query cruda

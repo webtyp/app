@@ -22,7 +22,7 @@ responsabilidad ajena, que se duplicará en cada consumidor.
 
 ## 2. El problema de fondo (dos capas)
 
-### 2.1 `tinywasm/user` mezcla mecanismo con política
+### 2.1 `webtyp/user` mezcla mecanismo con política
 
 | | Qué es | De quién debe ser |
 |---|---|---|
@@ -59,9 +59,9 @@ Es la tesis de este plan en una línea: **cuando la política vive en la librer�
 
 ## 3. La decisión
 
-### 3.1 El vocabulario vive en `tinywasm/model` — no en una librería nueva
+### 3.1 El vocabulario vive en `webtyp/model` — no en una librería nueva
 
-Se evaluó crear `tinywasm/rbac`. **Descartado.** El tipo no puede vivir en `user` (ciclo:
+Se evaluó crear `webtyp/rbac`. **Descartado.** El tipo no puede vivir en `user` (ciclo:
 `user` importa `mcp`, y `mcp` tendría que importar `user` para tiparse), pero de ahí no se
 sigue que necesite un módulo propio: se sigue que necesita **una librería sin dependencias
 que todos ya importen**. Y esa existe.
@@ -77,7 +77,7 @@ declarados"*, *"superficie mínima"*.
 tipos**, en vez de con una convención escrita en un documento:
 
 ```go
-// tinywasm/model — publicado en v0.0.10
+// webtyp/model — publicado en v0.0.10
 type Resource string   // ABIERTO: el lenguaje del dominio lo declara la app
 type RoleCode string   // ABIERTO: los roles los nombra la app
 
@@ -151,11 +151,11 @@ Requiere que `mcp` distinga un tercer estado (§4, fase C).
 
 | Fase | Repo | Plan | Qué | Estado |
 |---|---|---|---|---|
-| **A (compuerta)** | `tinywasm/model` | — | Vocabulario tipado + `ResourceOf` + `Grant`/`Authorizer`, junto a `ModuleNaming`. Recursos y roles ABIERTOS (los declara la app); acciones CERRADAS (CRUD, máscara de bits). | ☑ **v0.0.10** |
-| **B** | `tinywasm/router` | — | Frontera tipada + `Access` (v0.1.9): el `Public bool` junto a un `Resource` vacío-o-no hacía **escribible un estado ilegal** (`.Public().Requires(...)` descartaba el permiso en silencio). Ahora es UNA declaración. Además: `Requires(model.Resource, model.Action)`, `RouteInfo` tipado. Un test del propio repo usaba `Requires("orders", "write")` — **un verbo que no existe en CRUD**: prueba viva de que el string libre dejaba inventárselos. Ahora no compila. | ☑ **v0.1.8** |
-| **C** | `tinywasm/mcp` | — | `Tool` tipado; `Config.Authorize model.Authorizer`; `Access` consumido de `model` (no duplicado). `AddTool` **falla al arrancar** si la declaración se contradice: guarded sin recurso (denegaría siempre en silencio) o público con recurso (parece protegido y no lo está). | ☑ **v0.1.21** |
-| **D** | `tinywasm/server` | `docs/PLAN.md` | `httpd` tipa su `Authorize` y su verja con `model.Authorizer`. | ☐ |
-| **E** | `tinywasm/user` | `docs/PLAN_POLICY.md` | Borrar `RoleCodeAdmin`/`ResourceAll`/`ActionAll` y la creación implícita de rol+comodín; `Bootstrap(Seed)`; `me` sin recurso; `ModelName` + aserción `router.APIModule`. **Break: v0.1.0. Deja obsoleta v0.0.32.** | ☐ |
+| **A (compuerta)** | `webtyp/model` | — | Vocabulario tipado + `ResourceOf` + `Grant`/`Authorizer`, junto a `ModuleNaming`. Recursos y roles ABIERTOS (los declara la app); acciones CERRADAS (CRUD, máscara de bits). | ☑ **v0.0.10** |
+| **B** | `webtyp/router` | — | Frontera tipada + `Access` (v0.1.9): el `Public bool` junto a un `Resource` vacío-o-no hacía **escribible un estado ilegal** (`.Public().Requires(...)` descartaba el permiso en silencio). Ahora es UNA declaración. Además: `Requires(model.Resource, model.Action)`, `RouteInfo` tipado. Un test del propio repo usaba `Requires("orders", "write")` — **un verbo que no existe en CRUD**: prueba viva de que el string libre dejaba inventárselos. Ahora no compila. | ☑ **v0.1.8** |
+| **C** | `webtyp/mcp` | — | `Tool` tipado; `Config.Authorize model.Authorizer`; `Access` consumido de `model` (no duplicado). `AddTool` **falla al arrancar** si la declaración se contradice: guarded sin recurso (denegaría siempre en silencio) o público con recurso (parece protegido y no lo está). | ☑ **v0.1.21** |
+| **D** | `webtyp/server` | `docs/PLAN.md` | `httpd` tipa su `Authorize` y su verja con `model.Authorizer`. | ☐ |
+| **E** | `webtyp/user` | `docs/PLAN_POLICY.md` | Borrar `RoleCodeAdmin`/`ResourceAll`/`ActionAll` y la creación implícita de rol+comodín; `Bootstrap(Seed)`; `me` sin recurso; `ModelName` + aserción `router.APIModule`. **Break: v0.1.0. Deja obsoleta v0.0.32.** | ☐ |
 | **F** | `veltylabs/mjosefa-cms` | su `docs/PLAN.md` (fase D) | `config/auth.go` declara **la política de la app** (roles, grants, semilla) y llama `Bootstrap(Seed)`. **Borrar el wrapper `AuthModule`.** | ☐ |
 
 **Orden:** A ✅ → B ✅ → C ✅ → D → E → F. **`server/httpd` y `goflare/edge` están ahora en rojo**: es la señal correcta — el compilador rechaza a todo implementador que aún hable con strings. `goflare` implementa `router.Router`: la fase B lo rompe
@@ -172,13 +172,13 @@ y debe coordinarse con su cola (hoy tiene sesión de codejob).
    todo** no es útil: es un fail-open. El arnés exige que no escribir nada sea lo seguro.
 5. **`Config{AdminRole: "admin"}` con strings.** Mueve el literal de sitio sin cerrar la clase
    de bug: sigue siendo un `string` confundible con un recurso o una acción.
-6. **Librería nueva `tinywasm/rbac`.** Descartada por §3.1: añade una dependencia a todos y
+6. **Librería nueva `webtyp/rbac`.** Descartada por §3.1: añade una dependencia a todos y
    separa el vocabulario de la identidad, que es justo lo que hay que unir. *(El repo llegó a
    crearse; se descarta y se elimina.)*
 
 ## 6. Qué deuda se salda (y por qué no queda ninguna)
 
-- **Se elimina un duplicado que llevaba meses ahí**: existía un `tinywasm/rbac` (v0.0.4,
+- **Se elimina un duplicado que llevaba meses ahí**: existía un `webtyp/rbac` (v0.0.4,
   último commit 2026-02-20, ya archivado por el mantenedor) que **reimplementaba** roles y
   permisos con vocabulario divergente (`action byte` frente al `action string` de `user`).
   Dos verdades sobre el mismo concepto. Queda **una** implementación: `user`.
@@ -201,6 +201,6 @@ y debe coordinarse con su cola (hoy tiene sesión de codejob).
 > (crea sola un rol con comodín `*:*` e inyecta un recurso `profile` que la app nunca
 > declaró). Eso lo declara el consumidor.
 >
-> `tinywasm/user` va a romper: `Bootstrap(Seed)` recibirá rol, grants y nombre desde
+> `webtyp/user` va a romper: `Bootstrap(Seed)` recibirá rol, grants y nombre desde
 > `config/auth.go`, y el módulo satisfará `router.APIModule` sin wrapper. **Pausa D1/D2** hasta
 > que se publique. Lo que ya tienes de la fase C no se ve afectado.

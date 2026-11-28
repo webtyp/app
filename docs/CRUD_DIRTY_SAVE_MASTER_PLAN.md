@@ -1,7 +1,7 @@
 # CRUD — Guardado solo si hay cambios (dirty-check) — Plan Maestro
 
-> Documento para **revisión** antes de implementar. Multi-repo (`tinywasm/form`,
-> `tinywasm/view`, `tinywasm/layout`), por eso vive aquí y no en un solo
+> Documento para **revisión** antes de implementar. Multi-repo (`webtyp/form`,
+> `webtyp/view`, `webtyp/layout`), por eso vive aquí y no en un solo
 > `docs/PLAN.md`. Sigue la [skill `api-design`](https://github.com/webtyp/devskills/blob/main/skills/api-design/SKILL.md): la corrección vive en el tipo
 > y en el contrato (conformance), no en un manual ni en glue por módulo.
 
@@ -19,7 +19,7 @@ en ninguna capa — cada módulo CRUD que se agregue lo heredaría roto.
   `f.OnFieldChange(func() { v.autoSaveAction() })`. Y `autoSaveAction`
   (`crudview/crudview.go:298-305`) llama a `saveAction` **sin ninguna
   condición** — cada blur/commit persiste.
-- **`tinywasm/form`** guarda el valor actual de cada input en
+- **`webtyp/form`** guarda el valor actual de cada input en
   `valueSignals []*dom.SignalString` (única fuente de verdad: la escriben tanto
   `LoadValues`, `form/load.go:31`, como `SetValues`, `form/form.go:327`, y
   `reset`, `form/form.go:305`). Pero **no guarda ninguna línea base** del estado
@@ -45,7 +45,7 @@ La pregunta de arquitectura es **dónde** poner "¿cambió?". Tres caminos:
   ❌ Pero crudview **reinventa** un "cambió" que pertenece al formulario, y el
   resultado no lo puede reusar ningún otro renderer; además mete lógica de
   diffing de records en la capa de orquestación, que no es su responsabilidad.
-- **C — Primitiva en `tinywasm/form` + gate en `crudview` + contrato en
+- **C — Primitiva en `webtyp/form` + gate en `crudview` + contrato en
   `conformance`. ✅✅ (RECOMENDADA).**
   - `form.IsDirty() bool`: el formulario es el **dueño natural** de los valores;
     ya tiene el actual (`valueSignals`), solo le falta la **línea base** (un
@@ -95,7 +95,7 @@ contrato (igual que crudview lo implementa vía `form.IsDirty`).
 
 ## 5. Cambios por librería y orden (gates)
 
-### 5.1 `tinywasm/form` (primero — es dependencia de todos)
+### 5.1 `webtyp/form` (primero — es dependencia de todos)
 - Campo interno `baseline []string` (un valor por input).
 - Capturar la base cuando el form llega a un estado "cargado y limpio":
   al construir (`New`), en `LoadValues`, y en `reset`.
@@ -109,14 +109,14 @@ contrato (igual que crudview lo implementa vía `form.IsDirty`).
   cargar → `IsDirty()==false`; editar → `true`; revertir → `false`;
   `MarkPristine` → `false`.
 
-### 5.2 `tinywasm/view` (después de form)
+### 5.2 `webtyp/view` (después de form)
 - `conformance/conformance.go`: agregar `unchanged_save_does_not_ship` (y
   `revert_edit_is_not_dirty`) al `Run(...)`.
 - `mock/renderer.go`: trackear dirty (snapshot en `Select`/load, comparar en
   `Save`) para satisfacer el contrato.
 - Ajustar `view/tests` si enumeran cláusulas.
 
-### 5.3 `tinywasm/layout` (último — depende de form y view)
+### 5.3 `webtyp/layout` (último — depende de form y view)
 - `crudview/crudview.go`: en el camino de guardado, `if v.form == nil ||
   !v.form.IsDirty() { return }` **antes** de persistir; tras un `saver.Save`
   exitoso, `v.form.MarkPristine()`.
@@ -131,9 +131,9 @@ contrato (igual que crudview lo implementa vía `form.IsDirty`).
 
 ```mermaid
 flowchart LR
-  form["tinywasm/form<br/>IsDirty() + baseline + MarkPristine()"]
-  view["tinywasm/view<br/>conformance clause + mock dirty"]
-  layout["tinywasm/layout/crudview<br/>gate saveAction en IsDirty"]
+  form["webtyp/form<br/>IsDirty() + baseline + MarkPristine()"]
+  view["webtyp/view<br/>conformance clause + mock dirty"]
+  layout["webtyp/layout/crudview<br/>gate saveAction en IsDirty"]
   form --> view
   form --> layout
   view --> layout

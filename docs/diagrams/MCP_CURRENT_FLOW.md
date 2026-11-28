@@ -9,7 +9,7 @@ sequenceDiagram
     IDE->>MCP: Attemps to connect at startup (Fails, Connection Refused)
     Note over IDE, MCP: LLM has no tools at startup
     
-    Dev->>Terminal: Execute `tinywasm`
+    Dev->>Terminal: Execute `webtyp`
     Terminal->>TUI: Start main process
     TUI->>MCP: Start server on port 8080
     TUI-->>Dev: Display Interface (Logs, Hot-reload)
