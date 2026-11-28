@@ -26,23 +26,21 @@ Built first for **freelancers, agencies and small teams** delivering PWAs and bu
 
 ---
 
+## Prerequisites
+
+- **Go** and **Git** on your `PATH` (no Node, no npm).
+- **TinyGo** *(optional, automated)* — only needed by modules that compile lazy WebAssembly Web Workers (such as [`webtyp/pdf`](https://github.com/webtyp/pdf)); installed automatically on demand by [`webtyp/tinygo`](https://github.com/webtyp/tinygo).
+
 ## Installation
 
-### Linux / macOS
+Install the WebTyp agent skills from [`webtyp/devskills`](https://github.com/webtyp/devskills) — one setup for your AI assistant and for installing the binary:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/webtyp/installer/main/scripts/install.sh | bash
+go install webtyp.com/devskills/cmd/devskills@latest
+devskills
 ```
 
-### Windows (PowerShell as Admin)
-
-```powershell
-irm https://raw.githubusercontent.com/webtyp/installer/main/scripts/install.ps1 | iex
-```
-
-The installer downloads the latest binary for your platform, verifies its SHA256 checksum, and places it on your `PATH`. Go and TinyGo are installed automatically — no prerequisites needed.
-
-**Manual download:** [Releases](https://github.com/webtyp/app/releases) — Linux amd64/arm64, macOS arm64/amd64, Windows amd64, plus `checksums.txt`.
+Then ask your agent to install WebTyp (it will follow the **[`webtyp-install`](https://github.com/webtyp/devskills/blob/main/skills/webtyp-install/SKILL.md)** skill to download the binary for your OS/architecture from [Releases](https://github.com/webtyp/app/releases) and verify `checksums.txt`), or follow [`webtyp-install`](https://github.com/webtyp/devskills/blob/main/skills/webtyp-install/SKILL.md) directly.
 
 ### Updating
 
@@ -87,6 +85,7 @@ An agent drives WebTyp through the MCP daemon (`webtyp mcp`); the TUI (`webtyp d
 | Document | What's inside |
 |----------|---------------|
 | [docs/WHY.md](docs/WHY.md) · [ES](docs/WHY.es.md) | The vision, the problem it solves, the four promises, why Go, who it's for, what works today, its limits and where it comes from |
+| [`webtyp-install` skill](https://github.com/webtyp/devskills/blob/main/skills/webtyp-install/SKILL.md) | Downloading and verifying the `webtyp` binary for Linux, macOS, or Windows |
 | [`api-design` skill](https://github.com/webtyp/devskills/blob/main/skills/api-design/SKILL.md) | The typed, explicit API approach and why it's an advantage |
 
 ---

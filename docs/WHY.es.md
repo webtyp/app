@@ -19,15 +19,22 @@ Sí y no.
 
 Construir software es un proceso continuo. Se parece a cultivar un jardín: nunca termina. Si planto
 cualquier semilla sin preguntarme qué es ni cómo afectará a las plantas que ya están, con el tiempo
-el jardín se llena de maleza y se pudre. En cambio, si conozco cada planta y sé por qué está en ese
-lugar, el jardín puede seguir creciendo, y yo puedo mirarlo y decir: *está así porque lo cultivé*.
+el jardín se llena de maleza y se pudre. Y aunque plante la especie correcta —una enredadera, por
+ejemplo—, si no le pongo un tutor donde afirmarse para crecer recta, se desparrama, invade el resto
+y termina ahogando a las demás.
+
+Lo mismo pasa con el mantenimiento. Si le pido a un jardinero que cuide el jardín sin más
+indicaciones, lo hará a su manera, sin saber si podar una rama o mover una planta arruinará a las
+vecinas. En cambio, si cada planta tiene su tutor, su guía y su cerco, cualquiera puede cuidarla sin
+destruir el conjunto, y yo puedo mirar el jardín y decir: *está así porque lo cultivé*.
 
 Lo difícil nunca fue plantar. Lo difícil es **planificar, mantener y cuidar a largo plazo**.
 
 ## Lo que la IA cambió, y lo que no
 
-La IA escribe software rápido. Pero optimiza la tarea que tiene delante; nadie más que tú responde
-por el software que seguirá funcionando dentro de dos años. **El responsable siempre serás tú.**
+En esa metáfora, **el jardinero es cualquier LLM**: rápido, incansable, capaz de plantar y podar en
+minutos. Pero optimiza la tarea que tiene delante; nadie más que tú responde por el software que
+seguirá funcionando dentro de dos años. **El responsable siempre serás tú.**
 
 Eso no cambió. Y entonces hay, como siempre, dos caminos:
 
@@ -39,15 +46,17 @@ Los dos son válidos. **WebTyp apuesta por el segundo.**
 
 ## Una sola forma correcta, y el compilador la exige
 
-Si soy responsable de lo que se escribe, debo poder asegurar que es correcto. Pero cuando la IA
-escribe a esa velocidad, revisarlo todo se vuelve imposible.
+Si soy responsable de lo que se escribe, debo poder asegurar que es correcto. Pero cuando el
+jardinero trabaja a esa velocidad, revisar cada corte se vuelve imposible.
 
 La respuesta conocida es escribir código legible para humanos y para IA: tipado, buena
 arquitectura, responsabilidad única, modularidad, desacoplamiento, DRY, pruebas, documentación.
-El problema es que son demasiadas indicaciones. El contexto del agente se consume explicándole
-*cómo* quieres que construya, y nada lo obliga a seguirlo al pie de la letra.
+El problema es que son demasiadas indicaciones verbales. El contexto del agente se consume
+explicándole *cómo* quieres que construya, y nada lo obliga a seguirlo al pie de la letra.
 
-Ahí entra WebTyp. Propone una forma **tipada y estricta** de construir:
+Ahí entra WebTyp. **WebTyp son los tutores, las guías y las cercas de cada planta y del jardín
+entero**: restricciones físicas en el propio lenguaje que muestran por dónde crecer y qué límites no
+se pueden cruzar, sin tener que repetir las reglas en cada conversación:
 
 - **No hay dos maneras de hacer lo mismo, solo una.** Las decisiones ya están tomadas en el
   framework.
@@ -79,11 +88,12 @@ Frameworks como Next.js resuelven mucho, y lo hacen bien. WebTyp hace otra apues
 ### 1. Un solo lenguaje
 
 Backend, frontend y lógica compartida se escriben en Go. Tipos, modelos y validaciones se declaran
-una vez ([`model`](https://github.com/webtyp/model), [`ormc`](https://github.com/webtyp/ormc)) y se
-usan en ambos lados.
+una vez ([`model`](https://github.com/webtyp/model), [`definitionc`](https://github.com/webtyp/definitionc))
+y se usan en ambos lados.
 
-Tú no escribes JavaScript. Es una promesa sobre **tu código**, no sobre el navegador: WebTyp usa el
-poco JavaScript que la plataforma exige, para que tú no tengas que hacerlo.
+Tú no escribes JavaScript. Es una promesa sobre **tu código**, no sobre el navegador: WebTyp compila
+tu frontend Go directamente a un único módulo JavaScript estándar (`script.js`) —sin Node, sin npm,
+sin bundler— y reserva WebAssembly solo para Web Workers perezosos de cómputo intensivo ([`como generar un PDF en segundo plano`](https://github.com/webtyp/pdf)).
 
 ### 2. Componentes tipados y CSS sostenible
 
@@ -126,10 +136,12 @@ Las elecciones se hicieron con cuatro criterios:
 
 - **Compilación rápida.** WebTyp es full-stack y construye interfaces con tecnologías web: cada
   cambio debe verse en el navegador en segundos.
-- **Binarios pequeños para el navegador.** El código del frontend viaja al cliente como
-  WebAssembly compilado con [TinyGo](https://tinygo.org); cada kilobyte cuenta, por eso hay
-  reemplazos livianos de la librería estándar ([`fmt`](https://github.com/webtyp/fmt),
-  [`json`](https://github.com/webtyp/json), [`time`](https://github.com/webtyp/time)).
+- **Salida liviana para el navegador.** El código Go del frontend se compila directamente a un único
+  módulo JavaScript (`script.js`), sin el peso de enviar un runtime completo de WebAssembly en cada
+  carga; [TinyGo](https://tinygo.org) WebAssembly queda reservado para Web Workers perezosos de
+  cómputo pesado. Cada kilobyte cuenta, por eso hay reemplazos livianos de la librería estándar
+  ([`fmt`](https://github.com/webtyp/fmt), [`json`](https://github.com/webtyp/json),
+  [`time`](https://github.com/webtyp/time)).
 - **Tipado estático.** El error debe aparecer al escribir, no al ejecutar.
 - **Pocas formas de hacer lo mismo.** La sintaxis simple de Go encaja con la tesis de "una sola
   manera".
@@ -144,6 +156,20 @@ su runtime y sus librerías al navegador significa mucho binario para el cliente
 **¿Por qué no TypeScript?** Porque es justamente el problema que WebTyp quiere quitar: más
 herramientas encima de JavaScript y, en la práctica, dos formas de hacer lo mismo, una en el
 frontend y otra en el backend.
+
+**¿Por qué el enfoque híbrido (Go → JS para la UI + TinyGo WASM solo en workers)?** WebTyp nació
+compilando todo el frontend a WebAssembly con Go/TinyGo. La decisión de migrar la capa de interfaz a
+un único módulo JavaScript compilado desde Go —y dejar WebAssembly solo para cómputo pesado en
+workers— viene de una investigación técnica comparando lenguajes, compiladores y tamaño real en el
+navegador:
+
+- [Go, Odin y Zig para WebAssembly y código escrito con IA](research/Go_Odin_Zig_for_WASM.md) —
+  comparativa de compilación, tamaño de binario, memoria y fiabilidad con agentes.
+- [De TinyGo WASM puro al enfoque híbrido Go → JS + workers](research/TINYGO_TO_JS_DRAFT.md) —
+  por qué Go estándar no tiene hoja de ruta para WasmGC (`golang/go#63904`), por qué los builds
+  monolíticos de TinyGo no escalan para UI y cómo compilar Go a ESM resuelve DOM, GC y peso.
+- [Benchmark Go → ESM vs. TinyGo WASM](https://github.com/webtyp/js/blob/main/docs/ESM_BENCHMARK.md)
+  — tiempos de compilación y tamaños medidos en el framework.
 
 ---
 
@@ -203,9 +229,10 @@ Lo que WebTyp busca hacer especialmente bien:
   framework JavaScript establecido. Puede faltarte una pieza.
 - **Opinado a propósito.** WebTyp tiene una sola forma de hacer las cosas. Las contribuciones deben
   seguir esa arquitectura; eso es lo que lo mantiene simple.
-- **Go en el navegador tiene límites.** WebAssembly tiene restricciones reales; algunas APIs del
-  navegador críticas para el rendimiento se resuelven mejor con un poco de JavaScript, que WebTyp
-  mantiene dentro del framework y no en tu código.
+- **Go en el navegador tiene límites.** Compilar Go a un módulo JavaScript (y a WebAssembly con
+  TinyGo en workers) impone un subconjunto acotado del lenguaje —por ejemplo, evitar paquetes
+  pesados de la librería estándar y usar los reemplazos livianos del framework—; los puentes hacia
+  las APIs del navegador viven dentro del framework y no en tu código.
 - **Un solo destino de despliegue por ahora:** Cloudflare Workers.
 
 ---
@@ -224,8 +251,9 @@ entenderse, cuidarse y crecer mañana. Para reconstruir esa plataforma, esta vez
 navegador, empecé a construir el framework que me hubiera gustado tener.
 
 Tuvo varios nombres mientras encontraba su forma: **golite**, **godev**, **tinywasm** y, finalmente,
-**webtyp**: *web tipada*. Cada nombre fue una versión de la misma pregunta: ¿cómo se construye
-software web que dure?
+**webtyp**: *web tipada* (y, como anécdota, que el dominio `webtyp.com` saliera muy económico
+terminó de inclinar la balanza). Cada nombre fue una versión de la misma pregunta: ¿cómo se
+construye software web que dure?
 
 ## La medida del éxito
 

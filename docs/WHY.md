@@ -18,16 +18,23 @@ Yes and no.
 
 Building software is a continuous process. It is like tending a garden: it is never finished. If I
 plant any seed without asking what it is or how it will affect the plants already there, over time
-the garden fills with weeds and rots. But if I know every plant and why it sits where it does, the
-garden can keep growing, and I can look at it and say: *it is like this because I tended it*.
+the garden fills with weeds and rots. Even if I plant the right species — a vine, for example —
+without a stake to hold on to and grow straight, it sprawls, invades the beds and ends up choking
+its neighbors.
+
+The same happens with maintenance. If I ask a gardener to look after the garden with no further
+instructions, they will prune and rearrange things their own way, with no idea whether a cut harms
+another plant. When every plant has its own stake, trellis and fence, anyone can tend it without
+breaking the whole, and I can look at the garden and say: *it is like this because I tended it*.
 
 Planting was never the hard part. The hard part is **planning, maintaining and caring for it over
 the long run**.
 
 ## What AI changed, and what it didn't
 
-AI writes software fast. But it optimizes the task in front of it; nobody but you answers for the
-software that still has to work two years from now. **You are always the one responsible.**
+In that metaphor, **the gardener is any LLM**: fast, tireless, able to plant and prune in minutes.
+But it optimizes the task in front of it; nobody but you answers for the software that still has to
+work two years from now. **You are always the one responsible.**
 
 That did not change. So there are, as always, two paths:
 
@@ -39,15 +46,17 @@ Both are valid. **WebTyp bets on the second.**
 
 ## One right way, enforced by the compiler
 
-If I am responsible for what gets written, I must be able to make sure it is correct. But when AI
-writes at that speed, reviewing everything becomes impossible.
+If I am responsible for what gets written, I must be able to make sure it is correct. But when the
+gardener works at that speed, reviewing every cut becomes impossible.
 
 The known answer is code that humans and AI can both read: types, good architecture, single
 responsibility, modularity, decoupling, DRY, tests, documentation. The problem is that this is too
-many instructions. The agent's context is spent explaining *how* you want it to build, and nothing
-forces it to follow the letter.
+many verbal instructions. The agent's context is spent explaining *how* you want it to build, and
+nothing forces it to follow the letter.
 
-That is where WebTyp comes in. It proposes a **typed, strict** way to build:
+That is where WebTyp comes in. **WebTyp is the stakes, trellises and fences around every plant and
+the whole garden**: physical constraints built into the language that show where each piece can grow
+and what boundaries it cannot cross, without having to repeat the rules in every conversation:
 
 - **There are not two ways to do the same thing, only one.** The decisions are already made in
   the framework.
@@ -78,11 +87,13 @@ Frameworks like Next.js solve a great deal, and they do it well. WebTyp takes a 
 ### 1. One language
 
 Backend, frontend and shared logic are written in Go. Types, models and validation are declared
-once ([`model`](https://github.com/webtyp/model), [`ormc`](https://github.com/webtyp/ormc)) and used
-on both sides.
+once ([`model`](https://github.com/webtyp/model), [`definitionc`](https://github.com/webtyp/definitionc))
+and used on both sides.
 
 You don't write JavaScript. That is a promise about **your code**, not about the browser: WebTyp
-uses the small amount of JavaScript the platform itself requires, so you don't have to.
+compiles your Go frontend directly into a single standard JavaScript module (`script.js`) — no Node,
+no npm, no bundler — and keeps WebAssembly only for lazy compute Web Workers ([`such as generating a
+PDF in the background`](https://github.com/webtyp/pdf)).
 
 ### 2. Typed components and sustainable CSS
 
@@ -125,10 +136,12 @@ The choice was made on four criteria:
 
 - **Fast compilation.** WebTyp is full-stack and builds interfaces with web technologies: every
   change must show up in the browser within seconds.
-- **Small binaries for the browser.** Frontend code ships to the client as WebAssembly compiled
-  with [TinyGo](https://tinygo.org); every kilobyte counts, which is why there are lightweight
-  replacements for the standard library ([`fmt`](https://github.com/webtyp/fmt),
-  [`json`](https://github.com/webtyp/json), [`time`](https://github.com/webtyp/time)).
+- **Lean output for the browser.** Frontend Go code compiles directly into a single JavaScript
+  module (`script.js`), avoiding the weight of shipping a full WebAssembly runtime on every page
+  load; [TinyGo](https://tinygo.org) WebAssembly is reserved for lazy compute-heavy Web Workers.
+  Every kilobyte counts, which is why there are lightweight replacements for the standard library
+  ([`fmt`](https://github.com/webtyp/fmt), [`json`](https://github.com/webtyp/json),
+  [`time`](https://github.com/webtyp/time)).
 - **Static types.** An error should appear while writing, not while running.
 - **Few ways to do the same thing.** Go's simple syntax fits the "one way" thesis.
 
@@ -141,6 +154,19 @@ shipping its runtime and libraries to the browser means a lot of binary for the 
 **Why not TypeScript?** Because it is exactly the problem WebTyp wants to remove: more tools on top
 of JavaScript and, in practice, two ways to do the same thing, one on the frontend and another on
 the backend.
+
+**Why the hybrid approach (Go → JS for UI + TinyGo WASM only in workers)?** WebTyp started out
+compiling the entire frontend to WebAssembly with Go/TinyGo. Moving the UI layer to a single
+JavaScript module compiled from Go — keeping WebAssembly only for compute-heavy workers — came out
+of technical research comparing languages, compilers and real browser budgets:
+
+- [Go, Odin and Zig for WebAssembly and AI-authored code](research/Go_Odin_Zig_for_WASM.md) —
+  comparison of compile times, binary size, memory and reliability with agents.
+- [From pure TinyGo WASM to the hybrid Go → JS + workers model](research/TINYGO_TO_JS_DRAFT.md) —
+  why standard Go has no WasmGC roadmap (`golang/go#63904`), why monolithic TinyGo builds do not
+  scale for UI, and how compiling Go to ESM solves DOM access, GC and payload size.
+- [Go → ESM vs. TinyGo WASM benchmark](https://github.com/webtyp/js/blob/main/docs/ESM_BENCHMARK.md)
+  — measured compile times and bundle sizes in the framework.
 
 ---
 
@@ -199,9 +225,10 @@ What WebTyp aims to do especially well:
   JavaScript framework. You may hit a missing piece.
 - **Opinionated on purpose.** WebTyp has one way to do things. Contributions must follow that
   architecture; that is what keeps it simple.
-- **Go in the browser has limits.** WebAssembly has real constraints; a few performance-critical
-  browser APIs are better served by a small piece of JavaScript, which WebTyp keeps inside the
-  framework rather than in your code.
+- **Go in the browser has limits.** Compiling Go to a JavaScript module (and to TinyGo WebAssembly
+  in workers) requires a constrained subset of the language — avoiding heavy standard-library
+  packages in favor of the framework's lightweight replacements; the bridges to browser APIs live
+  inside the framework rather than in your code.
 - **One deployment target for now:** Cloudflare Workers.
 
 ---
@@ -220,8 +247,9 @@ understand, care for and grow tomorrow. To rebuild that platform, this time with
 too, I started building the framework I wish I'd had.
 
 It went through several names while it found its shape: **golite**, **godev**, **tinywasm** and,
-finally, **webtyp**: the *typed web*. Each name was a version of the same question: how do you
-build web software that lasts?
+finally, **webtyp**: the *typed web* (and, as a side note, finding `webtyp.com` available for a
+very modest price sealed the deal). Each name was a version of the same question: how do you build
+web software that lasts?
 
 ## The measure of success
 
